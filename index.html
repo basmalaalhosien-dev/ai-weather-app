@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Weather Assistant - مساعد الطقس بالذكاء الاصطناعي</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* 🎨 CSS Styling */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            direction: rtl; /* لدعم اللغة العربية */
+        }
+
+        .weather-container {
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        /* مربع البحث والأزرار */
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .search-box input {
+            flex-grow: 1;
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 50px;
+            font-size: 16px;
+            text-align: right;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .search-box input:focus {
+            border-color: #007bff;
+        }
+
+        .search-box button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        .search-box button:hover {
+            background-color: #0056b3;
+        }
+        
+        .search-box button:active {
+            transform: scale(0.98);
+        }
+
+        /* زر الصوت */
+        #voice-btn {
+            background-color: #dc3545; /* لون أحمر */
+        }
+        
+        #voice-btn:hover {
+            background-color: #c82333;
+        }
+
+        /* منطقة عرض الطقس */
+        .weather-info {
+            display: none; /* إخفاء في البداية */
+        }
+
+        .weather-icon {
+            font-size: 80px;
+            margin-bottom: 10px;
+            color: #ffc107; /* لون أصفر للآيقونات */
+        }
+
+        .temperature {
+            font-size: 60px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .description {
+            font-size: 24px;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        
+        .city-name {
+            font-size: 28px;
+            color: #007bff;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .message {
+            margin-top: 20px;
+            font-size: 16px;
+            color: #6c757d;
+        }
+        
+        /* مؤشر التسجيل الصوتي */
+        .recording-active {
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="weather-container">
+    <h2>AI Weather Assistant</h2>
+    <p class="message" id="instruction-message">اكتب اسم المدينة أو اضغط على زر الميكروفون 🎤</p>
+
+    <div class="search-box">
+        <input type="text" id="city-input" placeholder="أدخل اسم المدينة..." dir="auto">
+        
+        <button id="search-btn">
+            <i class="fas fa-search"></i>
+        </button>
+        
+        <button id="voice-btn">
+            <i class="fas fa-microphone"></i>
+        </button>
+    </div>
+
+    <div class="weather-info" id="weather-result">
+        <p class="city-name" id="city-output">الرياض</p>
+        <i class="fas fa-cloud sun weather-icon" id="weather-icon"></i>
+        
+        <p class="temperature"><span id="temp-output">25</span>°C</p>
+        
+        <p class="description" id="description-output">غائم جزئي</p>
+    </div>
+</div>
+
+<script>
+    /* 🧠 JavaScript Logic */
+    
+    // **ملاحظة هامة:** للحصول على بيانات الطقس الحقيقية، يجب استبدال النص أدناه
+    // بـ "مفتاح API خاص بالطقس" من خدمة مثل OpenWeatherMap
+    const API_KEY = 'YOUR_OPENWEATHERMAP_API_KEY'; 
+    const BASE_URL = 'https://api.openweathermap.org/data/2.5/weather';
+
+    // الحصول على العناصر من DOM
+    const cityInput = document.getElementById('city-input');
+    const searchBtn = document.getElementById('search-btn');
+    const voiceBtn = document.getElementById('voice-btn');
+    const weatherResultDiv = document.getElementById('weather-result');
+    const cityOutput = document.getElementById('city-output');
+    const tempOutput = document.getElementById('temp-output');
+    const descriptionOutput = document.getElementById('description-output');
+    const weatherIcon = document.getElementById('weather-icon');
+    const instructionMessage = document.getElementById('instruction-message');
+
+    /**
+     * دالة وهمية لجلب بيانات الطقس (للتشغيل بدون API)
+     * يجب استبدالها بدالة حقيقية تستخدم fetch() لجلب البيانات
+     * @param {string} city - اسم المدينة
+     */
+    function fetchWeatherData(city) {
+        // إذا كنت تستخدم API حقيقي:
+        /*
+        const url = `${BASE_URL}?q=${city}&appid=${API_KEY}&units=metric&lang=ar`;
+        fetch(url)
+            .then(response => response.json())
+            .then(data => {
+                if (data.cod === 200) {
+                    displayWeather(data);
+                } else {
+                    displayError('لم يتم العثور على المدينة.');
+                }
+            })
+            .catch(error => {
+                console.error('Fetch error:', error);
+                displayError('حدث خطأ أثناء جلب البيانات.');
+            });
+        */
+        
+        // **للتشغيل الفوري بدون API (بيانات وهمية):**
+        city = city.trim();
+        let temp, desc, iconClass;
+
+        if (city.toLowerCase().includes('القاهرة') || city.toLowerCase().includes('cairo')) {
+            temp = 22;
+            desc = 'سماء صافية';
+            iconClass = 'fas fa-sun';
+        } else if (city.toLowerCase().includes('لندن') || city.toLowerCase().includes('london')) {
+            temp = 10;
+            desc = 'أمطار خفيفة';
+            iconClass = 'fas fa-cloud-showers-heavy';
+        } else if (city.toLowerCase().includes('الرياض') || city.toLowerCase().includes('riyadh')) {
+            temp = 30;
+            desc = 'جو مشمس';
+            iconClass = 'fas fa-sun';
+        } else {
+            // بيانات افتراضية لأي مدينة أخرى
+            temp = Math.floor(Math.random() * (35 - 10 + 1)) + 10; // درجة حرارة عشوائية
+            desc = 'غائم جزئي';
+            iconClass = 'fas fa-cloud';
+        }
+
+        displayWeather({
+            city: city,
+            temp: temp,
+            description: desc,
+            iconClass: iconClass
+        });
+    }
+
+    /**
+     * دالة لعرض بيانات الطقس
+     * @param {object} data - بيانات الطقس
+     */
+    function displayWeather(data) {
+        cityOutput.textContent = data.city.charAt(0).toUpperCase() + data.city.slice(1);
+        tempOutput.textContent = Math.round(data.temp);
+        descriptionOutput.textContent = data.description;
+        
+        // تحديث أيقونة الطقس بناءً على الكلاس (ملاحظة: هذا الكلاس وهمي لـ Font Awesome)
+        weatherIcon.className = `${data.iconClass} weather-icon`;
+
+        instructionMessage.style.display = 'none';
+        weatherResultDiv.style.display = 'block';
+    }
+
+    /**
+     * دالة لعرض رسالة خطأ
+     * @param {string} message - رسالة الخطأ
+     */
+    function displayError(message) {
+        instructionMessage.textContent = message;
+        instructionMessage.style.display = 'block';
+        instructionMessage.style.color = '#dc3545'; // لون أحمر
+        weatherResultDiv.style.display = 'none';
+    }
+
+    // 1. معالج حدث لزر البحث (Search Button)
+    searchBtn.addEventListener('click', () => {
+        const city = cityInput.value.trim();
+        if (city) {
+            fetchWeatherData(city);
+        } else {
+            displayError('يرجى إدخال اسم المدينة أولاً.');
+        }
+    });
+
+    // 2. معالج حدث لزر الصوت (Voice Button)
+    voiceBtn.addEventListener('click', () => {
+        startVoiceRecognition();
+    });
+
+    // 3. دالة التعرف على الكلام (Speech Recognition)
+    function startVoiceRecognition() {
+        // التأكد من دعم المتصفح لـ SpeechRecognition
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            displayError('المتصفح لا يدعم ميزة التعرف على الكلام.');
+            return;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'ar-EG'; // يمكنك تغيير اللغة هنا (مثل en-US)
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        // بدء التسجيل
+        voiceBtn.classList.add('recording-active');
+        voiceBtn.querySelector('i').className = 'fas fa-stop';
+        instructionMessage.textContent = 'جاري الاستماع... قل اسم المدينة الآن.';
+        instructionMessage.style.color = '#dc3545'; 
+        recognition.start();
+
+        recognition.onresult = (event) => {
+            const last = event.results.length - 1;
+            const city = event.results[last][0].transcript;
+            
+            cityInput.value = city.trim(); // وضع النص المسجل في مربع البحث
+            instructionMessage.textContent = `تم التعرف على: ${city.trim()}`;
+            fetchWeatherData(city);
+        };
+
+        recognition.onspeechend = () => {
+            recognition.stop();
+        };
+
+        recognition.onend = () => {
+            // إيقاف مؤشر التسجيل
+            voiceBtn.classList.remove('recording-active');
+            voiceBtn.querySelector('i').className = 'fas fa-microphone';
+            instructionMessage.style.color = '#6c757d'; 
+            if (weatherResultDiv.style.display !== 'block') {
+                 instructionMessage.textContent = 'اكتب اسم المدينة أو اضغط على زر الميكروفون 🎤';
+            }
+        };
+
+        recognition.onerror = (event) => {
+            recognition.stop();
+            displayError(`خطأ في التسجيل: ${event.error}. يرجى المحاولة مرة أخرى أو التأكد من إعطاء إذن الوصول للميكروفون.`);
+        };
+    }
+
+    // عرض بيانات افتراضية عند تحميل الصفحة لأول مرة (مثل الرياض)
+    window.onload = () => {
+        fetchWeatherData('الرياض');
+    };
+    
+</script>
+
+</body>
+</html>
